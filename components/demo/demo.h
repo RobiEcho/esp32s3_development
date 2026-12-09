@@ -11,7 +11,7 @@
 #define DEMO_UDP_VIDEO           6
 
 // 选择要运行的示例
-#define SELECTED_DEMO 6
+#define SELECTED_DEMO 1
 
 void demo_run(void);
 
