@@ -45,7 +45,7 @@ static int s_afe_chunksize = 0;                        // AFE每次处理的音�
 static int32_t *s_audio_buffer_32 = NULL;
 static int16_t *s_audio_buffer_16 = NULL;
 
-static void _command_handler_execute(const char *command);
+static void _command_handler_execute(int command_id);
 
 // 回应音频播放任务
 static void audio_play_task(void *arg)
@@ -157,6 +157,7 @@ static void speech_recognition_task(void *arg)
         if (res->wakeup_state == WAKENET_DETECTED) {
             ESP_LOGI(TAG, "唤醒反馈：我在！");
             ESP_LOGI(TAG, "唤醒检测: model_index=%d, word_index=%d", res->wakenet_model_index, res->wake_word_index);
+            s_multinet->clean(s_model_data_mn);
             speech_recognition_trigger_audio(AUDIO_PLAY_WAKEUP_CONFIRM);
             is_wakenet_detected = true;
         }
@@ -168,13 +169,15 @@ static void speech_recognition_task(void *arg)
             if (mn_state == ESP_MN_STATE_DETECTED) {
                 esp_mn_results_t *mn_result = s_multinet->get_results(s_model_data_mn);
                 if (mn_result && mn_result->num > 0) {
-                    // 通过回调处理命令
-                    _command_handler_execute(mn_result->string);
+                    ESP_LOGI(TAG, "识别结果: command_id=%d, string='%s', prob=%.3f",
+                             mn_result->command_id[0], mn_result->string, mn_result->prob[0]);
+                    _command_handler_execute(mn_result->command_id[0]);
                 }
                 is_wakenet_detected = false;
                 
             } else if (mn_state == ESP_MN_STATE_TIMEOUT) {
                 ESP_LOGI(TAG, "命令识别超时，重新等待唤醒");
+                s_afe_handle->enable_wakenet(s_afe_data);
                 is_wakenet_detected = false;
             }
         }
@@ -292,9 +295,16 @@ esp_err_t speech_recognition_init(void)
         return ESP_FAIL;
     }
     
-    s_model_data_mn = s_multinet->create(mn_name, 5760);
+    s_model_data_mn = s_multinet->create(mn_name, 6000);
     if (!s_model_data_mn) {
         ESP_LOGE(TAG, "MultiNet模型创建失败");
+        return ESP_FAIL;
+    }
+
+    int mu_chunksize = s_multinet->get_samp_chunksize(s_model_data_mn);
+    int afe_fetch_chunksize = s_afe_handle->get_fetch_chunksize(s_afe_data);
+    if (mu_chunksize != afe_fetch_chunksize) {
+        ESP_LOGE(TAG, "帧长不匹配: MultiNet=%d, AFE fetch=%d", mu_chunksize, afe_fetch_chunksize);
         return ESP_FAIL;
     }
     
@@ -476,38 +486,22 @@ esp_err_t speech_recognition_trigger_audio(audio_play_type_t type)
     return ESP_OK;
 }
 
-// 去除前导空格
-static const char *_skip_leading_space(const char *s)
+static void _command_handler_execute(int command_id)
 {
-    while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') {
-        s++;
-    }
-    return s;
-}
-
-static void _command_handler_execute(const char *command)
-{
-    if (command == NULL) {
-        return;
-    }
-    
-    const char *cmd = _skip_leading_space(command);
-    
-    ESP_LOGI(TAG, "执行命令: '%s'", cmd);
-    
-    if (strcmp(cmd, "kai deng") == 0) {
-        ESP_LOGI(TAG, "开灯");
-        ws2812_led_start_rainbow();
-        // 触发命令2反馈音频
-        speech_recognition_trigger_audio(AUDIO_PLAY_COMMAND_2);
-    } else if (strcmp(cmd, "guan deng") == 0) {
-        ESP_LOGI(TAG, "关灯");
-        ws2812_led_clear();
-        // 触发命令1反馈音频
-        speech_recognition_trigger_audio(AUDIO_PLAY_COMMAND_1);
-    } else {
-        ESP_LOGW(TAG, "未识别的命令: '%s'", cmd);
-        // 触发错误提示音频
-        speech_recognition_trigger_audio(AUDIO_PLAY_ERROR);
+    switch (command_id) {
+        case 1:  // kai deng
+            ESP_LOGI(TAG, "开灯");
+            ws2812_led_start_rainbow();
+            speech_recognition_trigger_audio(AUDIO_PLAY_COMMAND_2);
+            break;
+        case 2:  // guan deng
+            ESP_LOGI(TAG, "关灯");
+            ws2812_led_clear();
+            speech_recognition_trigger_audio(AUDIO_PLAY_COMMAND_1);
+            break;
+        default:
+            ESP_LOGW(TAG, "未识别的命令 ID: %d", command_id);
+            speech_recognition_trigger_audio(AUDIO_PLAY_ERROR);
+            break;
     }
 }
