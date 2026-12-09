@@ -34,7 +34,11 @@ void demo_run(void)
 #elif SELECTED_DEMO == DEMO_UDP_VIDEO
     ESP_LOGI(TAG, "启动示例 7：UDP 视频接收测试");
     demo_udp_video();
-    
+
+#elif SELECTED_DEMO == DEMO_UDP_VIDEO_STRIP
+    ESP_LOGI(TAG, "启动示例 8：UDP Strip 视频接收测试");
+    demo_udp_video_strip();
+
 #else
     ESP_LOGE(TAG, "错误：未选择有效的示例！");
     ESP_LOGE(TAG, "请在 demo.h 中设置 SELECTED_DEMO 宏");

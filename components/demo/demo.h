@@ -9,9 +9,10 @@
 #define DEMO_MQTT_MPU6050        4
 #define DEMO_MQTT_VIDEO          5
 #define DEMO_UDP_VIDEO           6
+#define DEMO_UDP_VIDEO_STRIP     7
 
 // 选择要运行的示例
-#define SELECTED_DEMO 1
+#define SELECTED_DEMO DEMO_UDP_VIDEO_STRIP
 
 void demo_run(void);
 
@@ -29,6 +30,8 @@ void demo_wifi_mqtt(void);
 void demo_mqtt_video(void);
 #elif SELECTED_DEMO == DEMO_UDP_VIDEO
 void demo_udp_video(void);
+#elif SELECTED_DEMO == DEMO_UDP_VIDEO_STRIP
+void demo_udp_video_strip(void);
 #endif
 
 #endif
