@@ -1,0 +1,13 @@
+idf_component_register(
+    SRCS
+        "rtp_jpeg_proto.c"
+        "jpeg_frame_pool.c"
+        "rtp_strip_video.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        NET
+        BSP
+        esp_new_jpeg
+        esp_timer
+)

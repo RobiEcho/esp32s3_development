@@ -12,7 +12,7 @@
 #define DEMO_UDP_VIDEO_STRIP     7
 
 // 选择要运行的示例
-#define SELECTED_DEMO DEMO_UDP_VIDEO_STRIP
+#define SELECTED_DEMO -1
 
 void demo_run(void);
 
